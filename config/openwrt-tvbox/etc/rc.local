@@ -16,11 +16,11 @@
 
 # mount -o remount,rw /
 
-/kuaicdn/app/ipes/bin/ipes start
+# /kuaicdn/app/ipes/bin/ipes start
 
-sleep 120
+# sleep 120
 
-/kuaicdn/app/ipes/bin/ipes stop
+# /kuaicdn/app/ipes/bin/ipes stop
 
 # mount -t vfat /dev/sda1 /media/sda1
 # service sshd start

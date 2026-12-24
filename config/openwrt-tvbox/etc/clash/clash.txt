@@ -1,0 +1,17 @@
+proxies:
+- name: 'Vmess12'
+  server: 192.168.192.12
+  port: 7890
+  type: socks5
+- name: 'Vmess14'
+  server: 192.168.192.14
+  port: 7890
+  type: socks5
+- name: 'Vmess15'
+  server: 192.168.192.15
+  port: 7890
+  type: socks5
+- name: 'Vmess5'
+  server: 192.168.8.5
+  port: 10811
+  type: socks5

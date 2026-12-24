@@ -5,7 +5,7 @@
 
 user root root;
 # pid /var/run/nginx.pid;			# 进程文件
-worker_processes			auto;		# 工作进程的数量 自动auto
+worker_processes		auto;		# 工作进程的数量 自动auto
 # worker_rlimit_nofile	65535;
 
 # 全局错误日志定义类型,[ debug | info | notice | warn | error | crit ]
@@ -19,11 +19,10 @@ events {
 }
 
 http {
-	# MIME
-	include                mime.types;
-	# default_type           application/octet-stream;
-	default_type					 text/html;
+	server_tokens off;		# 阻止Nginx在响应头中显示版本号
 
+	include	mime.types;		# 表示纳入mime.types文件的配置
+	default_type text/html;	# 将默认的Content-Type设置为text/plain，text/html text/plain application/json application/octet-stream
 
 	charset                utf-8;
 	sendfile               on;			# 开启高效文件传输模式
@@ -34,7 +33,7 @@ http {
 	client_max_body_size   102400M;
 
 	send_timeout 120s;		# 发送响应超时时间
-	# autoindex on;				# 自动索引，浏览文件夹
+	# autoindex on;			# 自动索引，浏览文件夹
 
 	# Log Format 声明日志格式，request_length用来输出每一个请求的大小(请求行+请求头+请求体)
 	log_format openwrt '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $http_cf_ray '
@@ -49,7 +48,6 @@ http {
                       '$status $body_bytes_sent "$http_referer" '
                       '"$http_user_agent" "$http_x_forwarded_for"'
                        '$upstream_addr $upstream_response_time $request_time ';
-
 
 	# Logging
 	access_log          off;		# 关闭访问日志
@@ -110,13 +108,10 @@ http {
 	# 默认32，server_names过短就报错；如果已经存在该字段信息，需要加大后面的数值。且数值必须是32的倍数
 	server_names_hash_max_size		4096;
 	server_names_hash_bucket_size	1024;
-
-	# 客户端和服务器连接连接后接收http头部，
-	client_header_timeout 1200s;
-	# 请求行+请求头的标准大小为1024k
-	client_header_buffer_size 32k;
-	# 请求行+请求头的最大大小为2048k
-	large_client_header_buffers 64 1024k;
+	
+	client_header_timeout 1200s;			# 客户端和服务器连接连接后接收http头部超时时间，默认值通常为60秒，如果客户端在指定的时间内没有完成请求头的发送，Nginx将关闭连接，从而释放服务器资源。
+	client_header_buffer_size 1024k;		# 请求行+请求头的标准大小设置为1024k	如果(请求行+请求头)的大小如果超过1024k，则以large_client_header_buffers配置为准
+	large_client_header_buffers 64 1024k;	# 请求行(request line)的大小不能超过1024k，否则返回414错误； (请求行+请求头)的大小不能超过(64 * 1024k)
 
 	client_body_timeout 1200s;		# 读取http body的超时时间
 	client_body_buffer_size 64m;	# 缓冲区代理缓冲用户端请求的最大字节数
@@ -133,26 +128,27 @@ http {
 	# fastcgi_busy_buffers_size 128k;
 	# fastcgi_temp_file_write_size 256k;
 
+	# 开启gzip压缩
 	gzip on;
-	gzip_vary on;
-	gzip_min_length  1k;
-	gzip_buffers     4 16k;
-	gzip_http_version 1.1;
-	gzip_comp_level 2;
+	gzip_buffers     128 4k;		# 大小以4K为单位（即一个系统中内存页为4K），申请128倍的内存空间
+	gzip_comp_level 2;				# 设置压缩级别，范围是1-9，数字越大，压缩效果越好
+	gzip_disable   "MSIE [1-6]\.";	# 禁用特定客户端使用 Gzip 压缩的指令。通过匹配客户端的 User-Agent 标识，可以选择性地关闭 Gzip 压缩功能，通常用于排除不支持 Gzip 的浏览器。
+	gzip_http_version 1.1;			# 默认在http/1.0的协议下不开启gzip压缩。
+	gzip_min_length  1k;			# 设置压缩的最小文件大小，小于此值的文件不会被压缩。
+	gzip_proxied any;				# any: 无条件启用 gzip 压缩。off: 关闭 gzip 压缩（默认值）。 expired no-cache no-store private no_last_modified no_etag auth any; 如果响应头中包含 "XXX" 头信息，则启用 gzip 压缩。
 	gzip_types     text/plain application/javascript application/x-javascript text/javascript text/css application/xml application/xml+rss;
-	gzip_proxied any;
-	# gzip_proxied   expired no-cache no-store private auth;
-	gzip_disable   "MSIE [1-6]\.";
+	gzip_vary on;					# 在HTTP头中添加Vary: Accept-Encoding，建议开启。
 
 	# 下面这段就是反代缓存设置了
-	server_tokens off;
 	proxy_ignore_client_abort on;	# on开启，则服务器会忽略客户端中断，一直等着代理服务执行返回。默认是关闭的，即请求过程中如果客户端端主动关闭请求或者客户端网络断掉，那么Nginx会记录499。 499 ：client has closed connection
 	proxy_connect_timeout    5;		# nginx跟后端服务器连接超时时间(代理连接超时)
 	proxy_read_timeout       60;	# 连接成功后，后端服务器响应时间(代理接收超时)
 	proxy_send_timeout       30;	# 请求的超时时间
+
 	proxy_buffer_size        16k;	# 设置代理服务器（nginx）保存用户头信息的缓冲区大小
 	proxy_buffers            4 64k;	# proxy_buffers缓冲区，网页平均在64k以下
 	proxy_busy_buffers_size 128k;	# 高负荷下缓冲大小（proxy_buffers*2）
+
 	proxy_temp_file_write_size 128k;
 	# proxy_temp_path   /mnt/sda3/cache/temp;
 	# proxy_cache_path  /mnt/sda3/cache/path levels=1:2 keys_zone=cache_one:256m inactive=3d max_size=5g;
