@@ -3,7 +3,7 @@
 # Description: Build OpenWrt
 #============================================================================================
 
-name: A-Build-OpenWrt-JP-TVBox-2025
+name: A-Build-OpenWrt-JP-TVBox-2027
 
 on:
   repository_dispatch:
