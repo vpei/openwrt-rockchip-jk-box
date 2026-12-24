@@ -1,10 +1,10 @@
 # OpenWrt Production and Usage Guide
 
-View Chinese description | [查看中文说明](README.cn.md)
+[English Instructions](README.md) | [中文说明](README.cn.md)
 
-The method of using GitHub Actions to compile OpenWrt in the cloud, and many contents in this guide, come from many technological innovators and resource sharers such as P3TERX, Flippy, etc. Thanks to everyone's contributions, using OpenWrt in the box has become so simple.
+The method of using GitHub Actions to compile OpenWrt in the cloud, along with much of the content in this guide, comes from many technological innovators and resource contributors such as P3TERX, Flippy, and others. Thanks to their generous contributions, using OpenWrt on TV boxes has become remarkably straightforward.
 
-Github Actions is a service launched by Microsoft. It provides a very well-configured virtual server environment for building, testing, packaging, and deploying projects. It can be used for free with no time limit for public repositories, and each compilation time can last up to 6 hours, which is enough for compiling OpenWrt (we generally can complete a compilation in about 3 hours). Sharing is just for the exchange of experiences, please understand the shortcomings, please do not initiate various bad attacks on the internet, and do not maliciously use GitHub Actions.
+GitHub Actions is a service provided by Microsoft that offers well-configured virtual server environments for building, testing, packaging, and deploying projects. It is available free of charge with no time limit for public repositories, and each compilation run can last up to 6 hours, which is more than sufficient for compiling OpenWrt (typically completed in about 3 hours). This document is shared for the purpose of exchanging experience. Please be understanding of any shortcomings, refrain from initiating any inappropriate attacks online, and do not abuse GitHub Actions.
 
 # Table of Contents
 
@@ -22,6 +22,7 @@ Github Actions is a service launched by Microsoft. It provides a very well-confi
       - [Example 2, Replace an Existing Same-Named Software Package in the Current Source Code Library with a Third-Party Software Package](#example-2-replace-an-existing-same-named-software-package-in-the-current-source-code-library-with-a-third-party-software-package)
       - [Example 3, Achieve Certain Requirements by Modifying the Code in the Source Code Library](#example-3-achieve-certain-requirements-by-modifying-the-code-in-the-source-code-library)
     - [4.3 Using Image Builder to Build Firmware](#43-using-image-builder-to-build-firmware)
+    - [4.4 How to Keep Your Configuration When Switching Source Code Branches](#44-how-to-keep-your-configuration-when-switching-source-code-branches)
   - [5. Firmware Compilation](#5-firmware-compilation)
     - [5.1 Manual Compilation](#51-manual-compilation)
     - [5.2 Scheduled Compilation](#52-scheduled-compilation)
@@ -37,18 +38,24 @@ Github Actions is a service launched by Microsoft. It provides a very well-confi
   - [8. Install OpenWrt](#8-install-openwrt)
     - [8.1 Integrating luci-app-amlogic Operation Panel at Compilation Time](#81-integrating-luci-app-amlogic-operation-panel-at-compilation-time)
     - [8.2 Install Using the Operation Panel](#82-install-using-the-operation-panel)
-  - [9. Update OpenWrt system or kernel](#9-update-openwrt-system-or-kernel)
+    - [8.3 Install the Docker Version of OpenWrt](#83-install-the-docker-version-of-openwrt)
+      - [8.3.1 Install Docker Runtime Environment](#831-install-docker-runtime-environment)
+      - [8.3.2 Configure macvlan Network](#832-configure-macvlan-network)
+      - [8.3.3 Run the OpenWrt Docker Container](#833-run-the-openwrt-docker-container)
+  - [9. Update OpenWrt System or Kernel](#9-update-openwrt-system-or-kernel)
   - [10. Advanced Tutorial on Personalized Firmware Customization](#10-advanced-tutorial-on-personalized-firmware-customization)
     - [10.1 Getting to Know the Complete .config File](#101-getting-to-know-the-complete-config-file)
     - [10.2 Understanding Workflow Files](#102-understanding-workflow-files)
       - [10.2.1 Changing the Address and Branch of the Compilation Source Code Repository](#1021-changing-the-address-and-branch-of-the-compilation-source-code-repository)
       - [10.2.2 Changing the Model and Kernel Version Number of the Box](#1022-changing-the-model-and-kernel-version-number-of-the-box)
     - [10.3 Customizing Banner Information](#103-customizing-banner-information)
-    - [10.4 Customize feeds configuration file](#104-customize-feeds-configuration-file)
-    - [10.5 Customize default software configuration information](#105-customize-default-software-configuration-information)
-    - [10.6 Opkg package management](#106-opkg-package-management)
-    - [10.7 Manage packages using the Web interface](#107-manage-packages-using-the-web-interface)
-    - [10.8 How to restore the original Android TV system](#108-how-to-restore-the-original-android-tv-system)
+    - [10.4 Customize Feeds Configuration File](#104-customize-feeds-configuration-file)
+    - [10.5 Customize OpenWrt Default Configuration Files](#105-customize-openwrt-default-configuration-files)
+      - [10.5.1 The First Method Is to Add Custom Files During Compilation](#1051-the-first-method-is-to-add-custom-files-during-compilation)
+      - [10.5.2 The Second Method Is to Use the openwrt\_files Parameter to Add Custom Files](#1052-the-second-method-is-to-use-the-openwrt_files-parameter-to-add-custom-files)
+    - [10.6 Opkg Package Management](#106-opkg-package-management)
+    - [10.7 Manage Packages Using the Web Interface](#107-manage-packages-using-the-web-interface)
+    - [10.8 How to Restore the Original Android TV System](#108-how-to-restore-the-original-android-tv-system)
       - [10.8.1 Backup and Recovery Using openwrt-ddbr](#1081-backup-and-recovery-using-openwrt-ddbr)
       - [10.8.2 Recovery Using Amlogic Flashing Tool](#1082-recovery-using-amlogic-flashing-tool)
       - [10.9 Unable to Boot After Installing Mainline u-boot](#109-unable-to-boot-after-installing-mainline-u-boot)
@@ -59,15 +66,15 @@ Github Actions is a service launched by Microsoft. It provides a very well-confi
 
 ## 1. Register Your Own Github Account
 
-Register your own account to continue with firmware personalization operations. Click the `Sign up` button in the upper right corner of the github.com website and register your own account according to the prompts.
+Register your own account to proceed with firmware personalization. Click the `Sign up` button in the upper right corner of the github.com website and follow the prompts to complete registration.
 
 ## 2. Set Privacy Variable GITHUB_TOKEN
 
-According to the [GitHub Docs](https://docs.github.com/en/actions/security-guides/automatic-token-authentication), GitHub automatically creates a unique GITHUB_TOKEN secret at the start of every workflow job for use within the workflow. The `{{ secrets.GITHUB_TOKEN }}` can be used for authentication within the workflow job.
+According to the [GitHub Docs](https://docs.github.com/en/actions/security-guides/automatic-token-authentication), GitHub automatically creates a unique GITHUB_TOKEN secret at the start of every workflow job for use within the workflow. You can use `${{ secrets.GITHUB_TOKEN }}` for authentication within the workflow job.
 
 ## 3. Fork the repository and set Workflow permissions
 
-Now you can Fork the repository. Open the repository https://github.com/ophub/amlogic-s9xxx-openwrt, click the Fork button in the upper right, and copy a copy of the repository code to your own account. Wait a few seconds, after the Fork is completed, visit amlogic-s9xxx-openwrt in your own repository under your own account. In the upper right corner `Settings` > `Actions` > `General` > `Workflow permissions` in the left navigation bar, select `Read and write permissions` and save. The illustration is as follows:
+Now you can Fork the repository. Open https://github.com/ophub/amlogic-s9xxx-openwrt, click the Fork button in the upper right corner to copy the repository to your own account. After a moment, once the Fork is complete, navigate to the amlogic-s9xxx-openwrt repository under your account. Go to `Settings` > `Actions` > `General` > `Workflow permissions` in the left navigation bar, select `Read and write permissions` and save. The illustration is as follows:
 
 <div style="width:100%;margin-top:40px;margin:5px;">
 <img src=https://user-images.githubusercontent.com/68696949/109418568-0eb2f880-7a04-11eb-81c9-194e32382998.jpg width="300" />
@@ -77,11 +84,11 @@ Now you can Fork the repository. Open the repository https://github.com/ophub/am
 
 ## 4. Personalized OpenWrt Firmware Customization File Description
 
-After the first 3 steps of preparation, start personalizing the firmware customization now. The 3 files under the [config/lede-master](../config/lede-master) directory are for customizing the OpenWrt firmware. In this chapter, we only make the simplest explanation, let you experience the joy of personalized customization as soon as you start, and I put more complex customization operations in the 10th section, which requires you to have a little foundation.
+After completing the first 3 preparation steps, you can now begin personalizing firmware customization. The 3 files under the [config/lede_master](../config/lede_master) directory are used for OpenWrt firmware customization. This chapter provides only the most basic explanation to help you quickly experience the joy of personalized customization. More complex customization operations are covered in Section 10, which requires some foundational knowledge.
 
 ### 4.1 .config File Description
 
-This file is the core file for customizing the OpenWrt software package, which contains all configuration information. Each line of code in the file represents a personalized configuration option. Although there are many projects, management is very simple. Let's start operating.
+This file is the core file for OpenWrt software package customization, containing all configuration information. Each line of code in the file represents a configuration option. Although there are many options, management is straightforward. Let's begin with the practical operations.
 
 #### 4.1.1 First, Let the Firmware Support the National Language
 
@@ -97,8 +104,7 @@ to
 CONFIG_PACKAGE_luci-i18n-base-fr=y
 ```
 
-All personalizations in the .config file can be operated in this way. For projects you don't need, fill in `#` at the beginning of the line and change `=y` at the end of the line to `is not set`. For the projects you need, remove the `#` at the beginning of the line and change `is not set` at the end of the line to `=y`.
-
+All personalizations in the .config file follow this same pattern. For items you don't need, add `#` at the beginning of the line and change `=y` at the end to `is not set`. For items you need, remove the `#` at the beginning and change `is not set` at the end to `=y`.
 
 #### 4.1.2 Select Personalized Software Packages
 
@@ -113,11 +119,11 @@ to
 # CONFIG_PACKAGE_luci-app-zerotier is not set
 ```
 
-By now, you should have a clear understanding of how to personalize configurations. Each line in the .config file represents a configuration item and can be enabled or deleted in this manner. The complete content of this file spans several thousand lines, what I have provided is a simplified version. How to obtain the full configuration file for more complex customization will be introduced in section 10.
+By now, you should have a clear understanding of how to perform personalized configuration. Each line in the .config file represents a configuration item that can be enabled or disabled using the method described above. The complete file spans several thousand lines; what is provided here is a simplified version. How to obtain the full configuration file for more complex customization will be covered in Section 10.
 
 ### 4.2 DIY Script Operations: diy-part1.sh and diy-part2.sh
 
-The scripts diy-part1.sh and diy-part2.sh are executed before and after the update and installation of feeds respectively. When we introduce OpenWrt's source code library for personalized firmware compilation, sometimes we want to rewrite some parts of the source code, or add some third-party software packages, delete or replace some software packages in the source code library. For example, we may want to modify the default IP, hostname, theme, add/delete software packages, etc. These modification instructions can be written into these two scripts. Let's take a few examples using OpenWrt source code library provided by coolsnowwolf.
+The scripts diy-part1.sh and diy-part2.sh are executed before and after the feeds update and installation, respectively. When building personalized firmware from an OpenWrt source code repository, you may need to modify parts of the source code, add third-party packages, or delete/replace existing packages—such as changing the default IP, hostname, theme, or adding/removing software packages. These source code modification commands can be written into these two scripts. The following examples use the OpenWrt source code repository provided by coolsnowwolf.
 
 Our operations below are all based on this source code library: [https://github.com/coolsnowwolf/lede](https://github.com/coolsnowwolf/lede)
 
@@ -156,7 +162,7 @@ This achieves the replacement of an existing same-named software package in the 
 
 #### Example 3, Achieve Certain Requirements by Modifying the Code in the Source Code Library
 
-We add support for `aarch64` to `luci-app-cpufreq` so that it can be used in our firmware (some modifications should be handled with caution, you must know what you are doing).
+We add support for `aarch64` to `luci-app-cpufreq` so that it can be used in our firmware (some modifications should be handled with caution—ensure you understand the impact of your changes).
 
 Source file address: [luci-app-cpufreq/Makefile](https://github.com/coolsnowwolf/luci/blob/master/applications/luci-app-cpufreq/Makefile). Modify the code to add support for aarch64:
 
@@ -164,30 +170,62 @@ Source file address: [luci-app-cpufreq/Makefile](https://github.com/coolsnowwolf
 sed -i 's/LUCI_DEPENDS.*/LUCI_DEPENDS:=\@\(arm\|\|aarch64\)/g' package/lean/luci-app-cpufreq/Makefile
 ```
 
-This achieves the modification of the source code. Through the diy-part1.sh and diy-part2.sh scripts, we have added some operation commands to make the compiled firmware better fit our personalized needs.
-
+This completes the source code modification. Through the diy-part1.sh and diy-part2.sh scripts, we have added the necessary operation commands to make the compiled firmware better suit our personalized needs.
 
 ### 4.3 Using Image Builder to Build Firmware
 
-The OpenWrt official website provides a ready-made `openwrt-imagebuilder-*-armsr-armv8.Linux-x86_64.tar.zst` file (download address: [https://downloads.openwrt.org/releases](https://downloads.openwrt.org/releases)). The official Image Builder can be used to add packages and plugins to this file, and an openwrt-rootfs.tar.gz file can usually be made in just a few minutes. The manufacturing method can be found in the official documentation: [Use Image Builder](https://openwrt.org/zh/docs/guide-user/additional-software/imagebuilder)
+The OpenWrt official website provides a pre-built `openwrt-imagebuilder-*-armsr-armv8.Linux-x86_64.tar.zst` file (download address: [https://downloads.openwrt.org/releases](https://downloads.openwrt.org/releases)). The official Image Builder can be used to add packages and plugins to this file, typically generating an openwrt-rootfs.tar.gz file in just a few minutes. For detailed instructions, refer to the official documentation: [Use Image Builder](https://openwrt.org/zh/docs/guide-user/additional-software/imagebuilder)
 
-This repository provides a one-click manufacturing service. You just need to pass the branch parameters into the [imagebuilder script](imagebuilder/imagebuilder.sh) to complete the production.
+This repository provides a one-click build service. Simply pass the branch parameters into the [imagebuilder script](imagebuilder/imagebuilder.sh) to complete the build.
 
-- Localized production command: In the `~/amlogic-s9xxx-openwrt` root directory, run the command `sudo ./config/imagebuilder/imagebuilder.sh openwrt:21.02.3` to generate. The parameter `21.02.3` is the current available `releases` version number for [download](https://downloads.openwrt.org/releases). The generated file is located in the `openwrt/bin/targets/armsr/armv8` directory.
+- Local build command: Run `sudo ./config/imagebuilder/imagebuilder.sh openwrt:24.10.4` in the `~/amlogic-s9xxx-openwrt` root directory. The parameter `24.10.4` is the currently available `releases` version number for [download](https://downloads.openwrt.org/releases). The generated file is located in the `openwrt/bin/targets/armsr/armv8` directory.
 
-- Produce in `Actions` on github.com: [Build OpenWrt with Image Builder](../.github/workflows/build-openwrt-with-imagebuilder.yml)
+- Produce in `Actions` on github.com: [Build OpenWrt with Image Builder](../.github/workflows/build-openwrt-using-imagebuilder.yml)
+
+### 4.4 How to Keep Your Configuration When Switching Source Code Branches
+
+The source code repositories for both [OpenWrt](https://github.com/openwrt/openwrt) and [ImmortalWrt](https://github.com/immortalwrt/immortalwrt) provide multiple branches to meet the needs of different users, which are mainly divided into Snapshot and Stable versions. Taking the official OpenWrt repository as an example, its `main` branch is the cutting-edge snapshot version. It contains the latest added features and software updates, primarily targeting developers and advanced users who want to experience new functionalities, but its stability has not been fully verified. On the other hand, versioned branches like `v24.10.4` are stable versions. They are based on a specific development point and have undergone comprehensive testing and bug fixing by the community. They are the officially recommended versions for the vast majority of regular users in production environments.
+
+If you have previously customized a `.config` file on the `main` branch and wish to switch to the more stable `v24.10.4` branch for compilation, directly copying the `.config` file is not feasible because the configuration options and software versions may differ between the two branches. The following method is recommended, as it can safely preserve your personalized settings and apply them to the new branch:
+
+```shell
+# 1. In the main branch, generate the configuration difference file
+# This command will extract all the modifications you have made relative to the default configuration.
+./scripts/diffconfig.sh > myconfig.diff
+
+# 2. Switch to the v24.10.4 stable branch
+git checkout v24.10.4
+git pull
+
+# 3. Update and install the feeds for the new branch
+./scripts/feeds update -a
+./scripts/feeds install -a
+
+# 4. Apply the configuration difference file to the new branch
+# This will become the basis for generating the full configuration.
+cp -f myconfig.diff .config
+
+# 5. Generate the complete .config file
+# The system will generate a complete configuration file based on your differentiated configuration and the defaults of the stable branch.
+make defconfig
+
+# 6. (Important) Check and fine-tune the configuration
+# Open the menu to check if your packages and options have been applied correctly.
+# Due to version differences, some packages in the main branch may not exist in the stable version and require manual adjustment.
+make menuconfig
+```
 
 ## 5. Firmware Compilation
 
-The configuration information of the default system is recorded in the [/etc/model_database.conf](../make-openwrt/openwrt-files/common-files/etc/model_database.conf) file, where the `BOARD` name is required to be unique.
+The configuration information of the default system is recorded in the [/etc/model_database.conf](../make-openwrt/openwrt-files/common-files/etc/model_database.conf) file, where each `BOARD` name must be unique.
 
-Among them, the parts of the box system that are packaged by default when the value of `BUILD` is `yes` can be used directly. Those that are not packaged by default when the value is `no` need to download the packaged system of the same `FAMILY` (recommended to download the system of kernel `5.15/5.4`), and after writing to the `USB`, the `boot partition` in the `USB` can be opened on the computer, and the `FDT dtb name` in the `/boot/uEnv.txt` file can be modified to adapt to other boxes in the list.
+Devices with `BUILD` set to `yes` are packaged by default and can be used directly. Devices with `BUILD` set to `no` are not packaged by default; to use them, download a packaged system with the same `FAMILY`, write it to `USB`, then open the `boot partition` on a computer and modify the `FDT dtb name` in the `/boot/uEnv.txt` file to match your device.
 
-When compiling locally, specify through the `-b` parameter, and when compiling in Actions on github.com, specify through the `openwrt_board` parameter. Using `-b all` means to package all devices whose `BUILD` is `yes`. When packaging with a specified `BOARD` parameter, it can be packaged regardless of whether `BUILD` is `yes` or `no`, for example: `-b r68s_s905x3-tx3_s905l3a-cm311`
+When compiling locally, specify devices via the `-b` parameter; when compiling through GitHub Actions, use the `openwrt_board` parameter. Using `-b all` packages all devices whose `BUILD` is `yes`. When specifying `BOARD` parameters directly, devices can be packaged regardless of their `BUILD` value, for example: `-b r68s_s905x3-tx3_s905l3a-cm311`
 
 ### 5.1 Manual Compilation
 
-In the navigation bar of your own repository, click the Actions button, and then click Build OpenWrt > Run workflow > Run workflow in order, start the compilation, wait for about 3 hours, and the entire process is completed after all processes are ended. The illustration is as follows:
+In the navigation bar of your repository, click the Actions button, then click Build OpenWrt > Run workflow > Run workflow to start the compilation. Wait approximately 3 hours for all processes to complete. The illustration is as follows:
 
 <div style="width:100%;margin-top:40px;margin:5px;">
 <img src=https://user-images.githubusercontent.com/68696949/109418662-a0226a80-7a04-11eb-97f6-aeb893336e8c.jpg width="300" />
@@ -197,7 +235,7 @@ In the navigation bar of your own repository, click the Actions button, and then
 
 ### 5.2 Scheduled Compilation
 
-In the .github/workflows/build-openwrt.yml file, use Cron to set up scheduled compilation. The 5 different positions represent minute (0 - 59) / hour (0 - 23) / date (1 - 31) / month (1 - 12) / day of the week (0 - 6) (Sunday - Saturday) respectively. By modifying the values at different positions to set the time. The system defaults to UTC standard time, please convert according to the different time zones of your country.
+In the .github/workflows/build-openwrt-system-image.yml file, use Cron to set up scheduled compilation. The 5 different positions represent minute (0 - 59) / hour (0 - 23) / date (1 - 31) / month (1 - 12) / day of the week (0 - 6) (Sunday - Saturday) respectively. Set the time by modifying the values at different positions. The system defaults to UTC standard time, please convert according to the different time zones of your country.
 
 ```yaml
 schedule:
@@ -206,7 +244,7 @@ schedule:
 
 ### 5.3 Expanding Github Actions Compilation Space Using Logical Volumes
 
-The default compile space for Github Actions is 84G, with about 50G available after considering the system and necessary software packages. When compiling all firmware, you may encounter an issue with insufficient space, which can be addressed by using logical volumes to expand the compile space to approximately 110G. Refer to the method in the [.github/workflows/build-openwrt.yml](../.github/workflows/build-openwrt.yml) file, and use the commands below to create a logical volume. Then, use the path of the logical volume during the compilation process.
+The default compilation space for GitHub Actions is 84G, with approximately 50G available after accounting for the system and necessary packages. When compiling all firmware, you may encounter insufficient space issues. This can be resolved by using logical volumes to expand the compilation space to approximately 110G. Refer to the method in [.github/workflows/build-openwrt-system-image.yml](../.github/workflows/build-openwrt-system-image.yml) and use the following commands to create a logical volume. Use the logical volume path during compilation.
 
 ```yaml
 - name: Create simulated physical disk
@@ -224,15 +262,15 @@ The default compile space for Github Actions is 84G, with about 50G available af
     sudo mkfs.xfs /dev/github/runner
     sudo mkdir -p /builder
     sudo mount /dev/github/runner /builder
-    sudo chown -R runner.runner /builder
+    sudo chown -R runner:runner /builder
     df -Th
 ```
 
 ## 6. Saving Firmware
 
-The settings for firmware saving are also controlled in the .github/workflows/build-openwrt.yml file. We automatically upload the compiled firmware to the Actions and Releases provided by the official github through scripts, or to a third party (such as WeTransfer).
+Firmware saving settings are also controlled in the .github/workflows/build-openwrt-system-image.yml file. Compiled firmware is automatically uploaded via scripts to GitHub's official Actions and Releases, or to third-party platforms (such as WeTransfer).
 
-Currently, the longest storage period in Actions on github is 90 days, Releases is permanent, and third parties such as WeTransfer are 7 days. First of all, we thank these service providers for their free support, but please also save everyone's use. We advocate reasonable use of free services.
+Currently, the maximum retention period for GitHub Actions artifacts is 90 days, Releases are permanent, and third-party platforms such as WeTransfer retain files for 7 days. We appreciate the free support provided by these service providers, and encourage responsible use of these free services.
 
 ### 6.1 Save to Github Actions
 
@@ -248,13 +286,13 @@ Currently, the longest storage period in Actions on github is 90 days, Releases 
 
 ```yaml
 - name: Upload OpenWrt Firmware to Release
-  uses: ncipollo/release-action@main
+  uses: ophub/upload-to-release@main
   if: ${{ env.PACKAGED_STATUS }} == 'success' && !cancelled()
   with:
     tag: openwrt_amlogic_s9xxx_lede_${{ env.PACKAGED_OUTPUTDATE }}
     artifacts: ${{ env.PACKAGED_OUTPUTPATH }}/*
-    allowUpdates: true
-    token: ${{ secrets.GITHUB_TOKEN }}
+    allow_updates: true
+    gh_token: ${{ secrets.GITHUB_TOKEN }}
     body: |
       This is OpenWrt firmware for Amlogic s9xxx tv box
       * Firmware information
@@ -267,6 +305,7 @@ Currently, the longest storage period in Actions on github is 90 days, Releases 
       Default WIFI password: none
       Install to EMMC: Login to OpenWrt → System → Amlogic Service → Install OpenWrt
 ```
+
 ### 6.3 Save to Third Party
 
 ```yaml
@@ -280,11 +319,11 @@ Currently, the longest storage period in Actions on github is 90 days, Releases 
 
 ## 7. Downloading Firmware
 
-Download the OpenWrt firmware that we have already compiled and uploaded to the relevant storage locations.
+Download the OpenWrt firmware that has been compiled and uploaded to the relevant storage locations.
 
 ### 7.1 Download from Github Actions
 
-Click the Actions button in the repository navigation bar. In the All workflows list, click on the completed firmware list. In the firmware list, choose the firmware that corresponds to your box model. The illustration is as follows:
+Click the Actions button in the repository navigation bar. In the All workflows list, click on the completed firmware list and select the firmware that corresponds to your box model. The illustration is as follows:
 
 <div style="width:100%;margin-top:40px;margin:5px;">
 <img src=https://user-images.githubusercontent.com/68696949/109418782-08714c00-7a05-11eb-9556-91575640a4bb.jpg width="300" />
@@ -302,14 +341,14 @@ Enter from the Release section in the lower right corner of the repository homep
 
 ### 7.3 Download from Third Party
 
-In the .github/workflows/build-openwrt.yml file, we have the option to upload to a third party turned off by default. If you need it, change false to true, and it will upload to the third party the next time the compilation is complete. The URL of the third party can be seen in the log of the firmware compilation process, and it can also be output to the compilation information.
+In the .github/workflows/build-openwrt-system-image.yml file, uploading to third-party platforms is disabled by default. To enable it, change `false` to `true`, and the firmware will be uploaded to the third party after the next compilation. The third-party URL can be found in the compilation process logs or output to the compilation information.
 
 ```yaml
 UPLOAD_COWTRANSFER: false
 UPLOAD_WETRANSFER: false
 ```
 
-The support for uploading to third parties comes from https://github.com/Mikubill/transfer. If you need, you can add more third-party support according to his instructions (control your creativity, don't waste too many free resources). The illustration is as follows:
+The third-party upload support comes from https://github.com/Mikubill/transfer. If needed, you can add more third-party support according to the documentation (please use free resources responsibly). The illustration is as follows:
 
 <div style="width:100%;margin-top:40px;margin:5px;">
 <img src=https://user-images.githubusercontent.com/68696949/109418921-b5e45f80-7a05-11eb-80ba-02edb0698270.jpg width="300" />
@@ -334,45 +373,102 @@ For more instructions on the plugin, see: [https://github.com/ophub/luci-app-aml
 
 2. For the `Amlogic` and `Allwinner` platforms, use tools like [Rufus](https://rufus.ie/) or [balenaEtcher](https://www.balena.io/etcher/) to write the firmware into the USB, then insert the USB with the firmware into the box. Access the default IP of OpenWrt from the browser: 192.168.1.1 → `Log in to OpenWrt using the default account` → `System Menu` → `Amlogic Treasure Box` → `Install OpenWrt`.
 
-## 9. Update OpenWrt system or kernel
+### 8.3 Install the Docker Version of OpenWrt
 
-Access the OpenWrt system from the browser, in the `System` menu, choose `Amlogic Treasure Box`, choose `Upgrade OpenWrt Firmware` or `Change OpenWrt Kernel` feature to upgrade. (You can upgrade from a higher version like 5.15.50 to a lower version like 5.10.125, or you can upgrade from a lower version like 5.10.125 to a higher version like 5.15.50. The level of the kernel version number does not affect the upgrade, you can freely upgrade/downgrade).
+You can use Docker versions of OpenWrt images on systems such as Ubuntu, Debian, and Armbian. These images are hosted on [Docker Hub](https://hub.docker.com/r/ophub) and can be downloaded directly for use.
 
-[SOS]: In cases where a kernel update is incomplete due to special reasons, causing the system to fail to boot from eMMC/NVMe/sdX, you can boot an OpenWrt system with any kernel version from USB or other disks. To perform kernel rescue, go to `System Menu` > `Amlogic Service` > `Online Download Update` > `Rescue Kernel` to restore the normal use of the original system. You can also use the command `openwer-kernel -s` in the `TTYD terminal` for kernel rescue. When no disk parameter is specified, it defaults to restoring the kernel from a USB device to eMMC/NVMe/sdX. If the device has multiple disks, you can specify the exact disk name that needs to be restored. An example is as follows:
+#### 8.3.1 Install Docker Runtime Environment
+
+Here, taking the Ubuntu system as an example, use the following commands to install the Docker runtime environment:
+
+```shell
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER
+sudo newgrp docker
+```
+
+#### 8.3.2 Configure macvlan Network
+
+```shell
+# Check if existing docker networks include a macvlan network
+docker network ls
+
+# If there is no macvlan network, create one
+# Modify the subnet, gateway, and interface name according to your actual network
+docker network create -d macvlan \
+    --subnet=10.1.1.0/24 \
+    --gateway=10.1.1.1 \
+    -o parent=eth0 \
+    macvlan
+```
+
+#### 8.3.3 Run the OpenWrt Docker Container
+
+```shell
+# Run the OpenWrt container in detached mode
+docker run -d --name=openwrt \
+    --network macnet \
+    --privileged \
+    --restart always \
+    ophub/openwrt-armv8:latest
+
+# View OpenWrt container logs
+docker logs -f openwrt
+
+# Enter the OpenWrt container
+docker exec -it openwrt bash
+
+# Modify IP, gateway, DNS, etc.
+# After modification, press the ESC key, enter :wq! to save the changes.
+vi /etc/config/network
+# restart the network service
+/etc/init.d/network restart
+
+# Exit the OpenWrt container
+exit
+
+# Stop and remove the OpenWrt container
+docker rm -f openwrt
+```
+
+## 9. Update OpenWrt System or Kernel
+
+Access the OpenWrt system via browser, navigate to `System` menu > `Amlogic Treasure Box`, and use the `Upgrade OpenWrt Firmware` or `Change OpenWrt Kernel` feature to upgrade. (You can downgrade from a higher version such as 5.15.50 to a lower version such as 5.10.125, or upgrade from a lower version to a higher version. The kernel version number does not affect the upgrade operation—you can freely upgrade or downgrade).
+
+[SOS]: In cases where a kernel update is incomplete due to special reasons, causing the system to fail to boot from eMMC/NVMe/sdX, you can boot an OpenWrt system with any kernel version from USB or other disks. To perform kernel rescue, go to `System Menu` > `Amlogic Service` > `Online Download Update` > `Rescue Kernel` to restore the normal use of the original system. You can also use the command `openwrt-kernel -s` in the `TTYD terminal` for kernel rescue. When no disk parameter is specified, it defaults to restoring the kernel from a USB device to eMMC/NVMe/sdX. If the device has multiple disks, you can specify the exact disk name that needs to be restored. An example is as follows:
 
 ```shell
 # To recover the kernel in eMMC
-openwer-kernel -s mmcblk1
+openwrt-kernel -s mmcblk1
 
 # To recover the kernel in NVMe
-openwer-kernel -s nvme0n1
+openwrt-kernel -s nvme0n1
 
 # To recover the kernel in a removable storage device
-openwer-kernel -s sda
+openwrt-kernel -s sda
 
 # Disk names can be abbreviated as mmcblk0/mmcblk1/nvme0n1/nvme1n1/sda/sdb/sdc, etc., or use the full name, such as /dev/sda
-openwer-kernel -s /dev/sda
+openwrt-kernel -s /dev/sda
 
 # When the device has only one built-in storage among eMMC/NVMe/sdX, the disk name parameter can be omitted
-openwer-kernel -s
+openwrt-kernel -s
 ```
 
 ## 10. Advanced Tutorial on Personalized Firmware Customization
 
-If you have followed the tutorial to this step, I believe you already know how to play happily. But if you continue to delve into it, you will start an extraordinary journey of exploration. You will encounter many problems, which requires you to be prepared to explore constantly, be good at using search engines to solve problems, and spend some time learning in some OpenWrt communities.
-
+If you have followed the tutorial to this point, you should already have a solid understanding of the basics. However, continuing to explore further will take you on a rewarding journey. You will encounter many challenges, which requires a mindset of continuous exploration, proficiency in using search engines to solve problems, and spending time learning in OpenWrt communities.
 
 ### 10.1 Getting to Know the Complete .config File
 
-Use OpenWrt's official source code repository, or other branch source code repositories, to conduct a local compilation once, such as choosing the source code repository at https://github.com/coolsnowwolf/lede. Following its compilation instructions, install the Ubuntu system locally, deploy the environment, and complete a local compilation. In the local compilation configuration interface, you can also see a lot of rich descriptions, which will strengthen your understanding of the OpenWrt compilation process.
+Use OpenWrt's official source code repository or another branch to perform a local compilation. For example, using the source code repository at https://github.com/coolsnowwolf/lede, follow its compilation instructions to install Ubuntu locally, set up the environment, and complete a local compilation. The local compilation configuration interface provides extensive descriptions that will deepen your understanding of the OpenWrt compilation process.
 
-After you complete the personalized configuration of OpenWrt locally, save and exit the configuration interface. You can find the .config file in the root directory of the local OpenWrt source code repository (enter the `ls -a` command in the root directory of the code repository to view all hidden files). You can upload this file directly to your repository on github.com and replace the file at `config/lede-master/config`.
+After completing personalized OpenWrt configuration locally, save and exit the configuration interface. You can find the .config file in the root directory of the local OpenWrt source code repository (run the `ls -a` command in the root directory to view all hidden files). You can upload this file directly to your repository on github.com, replacing the file at `config/lede_master/config`.
 
 ### 10.2 Understanding Workflow Files
 
-GitHub's official detailed instructions on how to use GitHub Actions are available. You can start getting to know it here: [GitHub Actions Quick Start](https://docs.github.com/en/actions/quickstart)
+GitHub provides detailed official documentation on how to use GitHub Actions. You can start learning about it here: [GitHub Actions Quick Start](https://docs.github.com/en/actions/quickstart)
 
-Let's take a simple look at the current compilation process control file being used in the repository as an example: [build-openwrt.yml](https://github.com/ophub/amlogic-s9xxx-openwrt/blob/main/.github/workflows/build-openwrt.yml)
+Let's briefly examine the compilation process control file currently used in this repository: [build-openwrt-system-image.yml](https://github.com/ophub/amlogic-s9xxx-openwrt/blob/main/.github/workflows/build-openwrt-system-image.yml)
 
 #### 10.2.1 Changing the Address and Branch of the Compilation Source Code Repository
 
@@ -403,32 +499,34 @@ Around line 139, look for the compile step titled `Build OpenWrt firmware`, and 
     auto_kernel: ${{ inputs.auto_kernel }}
     openwrt_size: ${{ inputs.openwrt_size }}
 ```
-Refer to the [parameter instructions](../README.md#gitHub-actions-input-parameters-explanation) related to the packaging command. The above setting options can be set by writing in fixed values, or they can be selected through the `Actions` panel:
+Refer to the [parameter instructions](../README.md#github-actions-input-parameters-explanation) related to the packaging command. The above setting options can be set by writing in fixed values, or they can be selected through the `Actions` panel:
 <div style="width:100%;margin-top:40px;margin:5px;">
 <img src=https://user-images.githubusercontent.com/68696949/181870674-1816aa21-ece4-4149-83ce-6ec7f95ece68.png width="700" />
 </div>
 
 ### 10.3 Customizing Banner Information
 
-The default [/etc/banner](../openwrt-files/common-files/etc/banner) information is as follows, you can use a [banner generator](https://www.bootschool.net/ascii) to customize your own personalized banner information (the style below is `slant`), just overwrite the file with the same name.
+The default [/etc/banner](../openwrt-files/common-files/etc/banner) information is as follows, you can use a [banner generator](https://www.bootschool.net/ascii) to customize your own personalized banner information (the style below is `slant`). Use the method described in `10.5.2` to add a custom banner and other OpenWrt files when building OpenWrt.
 
 ```shell
-      ____                 _       __     __        ____
-     / __ \____  ___  ____| |     / /____/ /_      / __ )____  _  __
-    / / / / __ \/ _ \/ __ \ | /| / / ___/ __/_____/ __  / __ \| |/_/
-   / /_/ / /_/ /  __/ / / / |/ |/ / /  / /_/_____/ /_/ / /_/ />  <
-   \____/ .___/\___/_/ /_/|__/|__/_/   \__/     /_____/\____/_/|_|
-       /_/  H E L L O - W O R L D    W I R E L E S S - F R E E D O M
+     ____                 _       __     __        __    ___    ____
+    / __ \____  ___  ____| |     / /____/ /_      / /   /   |  / __ )
+   / / / / __ \/ _ \/ __ \ | /| / / ___/ __/     / /   / /| | / __  |
+  / /_/ / /_/ /  __/ / / / |/ |/ / /  / /_      / /___/ ___ |/ /_/ /
+  \____/ .___/\___/_/ /_/|__/|__/_/   \__/     /_____/_/  |_/_____/
+      /_/ H E L L O - W O R L D   @   W I R E L E S S - F R E E D O M
 ───────────────────────────────────────────────────────────────────────
 ```
 
-### 10.4 Customize feeds configuration file
+### 10.4 Customize Feeds Configuration File
 
-When you look at the feeds.conf.default file in the source code repository, have you noticed that it introduces many package source code repositories? Yes, we can find the source code repository provided by the official openwrt on GitHub, and many people share the branches and packages of openwrt. If you are familiar with them, you can add from here. For example, the [feeds.conf.default](https://github.com/coolsnowwolf/lede/blob/master/feeds.conf.default) in the coolsnowwolf source code repository.
+When looking at the feeds.conf.default file in the source code repository, you'll notice it includes many package source code repositories. Indeed, on GitHub you can find the official OpenWrt source code repositories as well as many community-contributed branches and packages. If you are familiar with these resources, you can add them here. For example, see the [feeds.conf.default](https://github.com/coolsnowwolf/lede/blob/master/feeds.conf.default) in the coolsnowwolf source code repository.
 
-### 10.5 Customize default software configuration information
+### 10.5 Customize OpenWrt Default Configuration Files
 
-When we are using openwrt, we have configured many pieces of software. Most of the configuration information of these software is saved in the /etc/config/ and other related directories of your openwrt. Copy these configuration information storage files to the files folder in the root directory of the repository on GitHub. Please keep the directory structure and file names the same. During the openwrt compilation, these configuration information storage files will be compiled into your firmware. The specific method is in the .github/workflows/build-openwrt.yml file. Let's take a look at this piece of code together:
+#### 10.5.1 The First Method Is to Add Custom Files During Compilation
+
+During your use of OpenWrt, many software packages have already been configured. Most of this configuration data is stored in the /etc/config/ and other related directories. Copy these configuration files to the files folder in the root directory of your GitHub repository, maintaining the same directory structure and file names. During OpenWrt compilation, these configuration files will be compiled into your firmware. The specific implementation is in the .github/workflows/build-openwrt-system-image.yml file, as shown below:
 
 ```yaml
 - name: Load custom configuration
@@ -440,17 +538,30 @@ When we are using openwrt, we have configured many pieces of software. Most of t
     ${GITHUB_WORKSPACE}/${DIY_P2_SH}
 ```
 
-Please do not copy those configuration information files that involve privacy. If your repository is public, the files you put in the files directory are also public. Do not expose secrets. Some password information can be encrypted using private key settings and other methods that you just learned in the GitHub Actions Quick Start Guide. You must understand what you are doing.
+Do not copy configuration files that contain private information. If your repository is public, the files in the files directory will also be public—never expose sensitive data. Passwords and other sensitive information can be encrypted using the private key settings and other methods described in the GitHub Actions Quick Start Guide. Ensure you understand what you are doing.
 
-### 10.6 Opkg package management
+#### 10.5.2 The Second Method Is to Use the openwrt_files Parameter to Add Custom Files
 
-Like most Linux distributions (or mobile device operating systems, such as Android or iOS), the functionality of the system can be upgraded by downloading and installing packages from package repositories (local or Internet). The opkg utility is a lightweight package manager used for this job. It is designed to add software to the firmware of embedded devices. Opkg is a complete package manager for the root file system, including kernel modules and drivers. The opkg package manager tries to solve the dependencies of packages in the repository. If it fails, it will report an error and abort the installation of the package. Third-party packages may lack dependencies, which can be obtained from the source of the package. To ignore dependency errors, pass the `--force-depends` argument.
+Using ophub to package OpenWrt, the `openwrt_files` parameter can be used to add or override custom files to ophub's [common-files](https://github.com/ophub/amlogic-s9xxx-openwrt/tree/main/make-openwrt/openwrt-files/common-files) directory. The directory structure must be consistent with the OpenWrt root directory to ensure that the files are correctly overwritten in the firmware (for example, default configuration files should be placed in the `etc/config/` subdirectory). An example of the setting method:
 
-- If you are using a snapshot/trunk/latest version, installing a package may fail if the kernel version used by the package in the repository is newer than the kernel version you own. In this case, you will receive an error message like `Cannot satisfy the following dependencies...`. For this usage of OpenWrt firmware, it is strongly recommended that you directly integrate the packages you need during the OpenWrt firmware compilation.
+```yaml
+- name: Packaging OpenWrt
+  uses: ophub/amlogic-s9xxx-openwrt@main
+  with:
+    openwrt_path: openwrt/output/*rootfs.tar.gz
+    openwrt_files: files
+    ...
+```
 
-- Non-official openwrt.org plugins, such as `luci-app-uugamebooster`, `luci-app-xlnetacc`, etc., need to be directly integrated during firmware compilation. These packages cannot be installed directly from the mirror server using opkg, but you can manually upload these packages to openwrt and use opkg to install them.
+### 10.6 Opkg Package Management
 
-- On the trunk/snapshot, the kernel and kmod packages are marked as reserved, and the `opkg upgrade` command will not attempt to update them.
+Similar to most Linux distributions (or mobile operating systems such as Android or iOS), system functionality can be extended by downloading and installing packages from software repositories (local or online). The opkg utility is a lightweight package manager designed for adding software to embedded device firmware. Opkg is a full-featured package manager for the root filesystem, supporting kernel modules and drivers. It attempts to resolve package dependencies from the repository; if resolution fails, it reports an error and aborts the installation. Third-party packages may have missing dependencies, which can be obtained from the package source. To ignore dependency errors, use the `--force-depends` argument.
+
+- If you are using a snapshot/trunk/latest version, package installation may fail when the kernel version used by repository packages is newer than your current kernel version. In this case, you will receive an error message such as `Cannot satisfy the following dependencies...`. For this scenario, it is strongly recommended to integrate the required packages directly during OpenWrt firmware compilation.
+
+- Non-official openwrt.org plugins, such as `luci-app-uugamebooster` and `luci-app-xlnetacc`, must be integrated directly during firmware compilation. These packages cannot be installed from the mirror server using opkg, but you can manually upload them to OpenWrt and install them via opkg.
+
+- On the trunk/snapshot builds, the kernel and kmod packages are marked as reserved, and the `opkg upgrade` command will not attempt to update them.
 
 Common commands:
 ```shell
@@ -467,9 +578,9 @@ opkg list | grep <pkgs>                           #Search for packages matching 
 ```
 For more help, please check [opkg](https://openwrt.org/docs/guide-user/additional-software/opkg)
 
-### 10.7 Manage packages using the Web interface
+### 10.7 Manage Packages Using the Web Interface
 
-After installing the OpenWrt firmware on the device, other packages can be installed through WebUI.
+After installing the OpenWrt firmware on the device, additional packages can be installed via the Web interface.
 
 1. Login to OpenWrt → `System` → `Software packages`
 2. Click the `Refresh list` button to update
@@ -481,7 +592,7 @@ If you want to use LuCI to configure services, please search and install `luci-a
 
 For more help, please check [packages](https://openwrt.org/packages/start)
 
-### 10.8 How to restore the original Android TV system
+### 10.8 How to Restore the Original Android TV System
 
 The Android TV system on the device is usually backed up and restored using `openwrt-ddbr`.
 
@@ -489,7 +600,7 @@ In addition, the Android system can also be flashed into eMMC using the method o
 
 #### 10.8.1 Backup and Recovery Using openwrt-ddbr
 
-Before installing the OpenWrt system on a brand-new box, it is suggested that you backup the original Android TV system that the box comes with, for recovery purposes when needed. Boot the OpenWrt system from `TF/SD/USB`, type in the `openwrt-ddbr` command, and then input `b` following the prompts to back up the system. The backup file is stored in the path `/ddbr/BACKUP-arm-64-emmc.img.gz`, please download and save it. When you need to restore the Android TV system, upload the previously backed-up file to the same path on the `TF/SD/USB` device, input the `openwrt-ddbr` command, and then input `r` according to the prompts to restore the system.
+Before installing the OpenWrt system on a brand-new box, it is recommended to back up the original Android TV system for future recovery purposes. Boot the OpenWrt system from `TF/SD/USB`, enter the `openwrt-ddbr` command, then input `b` following the prompts to back up the system. The backup file is stored at `/ddbr/BACKUP-arm-64-emmc.img.gz`—please download and save it. When you need to restore the Android TV system, upload the backup file to the same path on the `TF/SD/USB` device, enter the `openwrt-ddbr` command, then input `r` to restore the system.
 
 #### 10.8.2 Recovery Using Amlogic Flashing Tool
 
@@ -497,7 +608,7 @@ Before installing the OpenWrt system on a brand-new box, it is suggested that yo
 
 - If the box does not boot from the USB and the screen is black after being connected to a monitor, it's necessary to short-circuit the box for initialization. First, restore the box to the original Android system, then reflash the OpenWrt system. Firstly, download the [amlogic_usb_burning_tool](https://github.com/ophub/kernel/releases/tag/tools) system recovery tool and install it. Prepare a [USB A-A data cable](https://user-images.githubusercontent.com/68696949/159267576-74ad69a5-b6fc-489d-b1a6-0f8f8ff28634.png) and a [paper clip](https://user-images.githubusercontent.com/68696949/159267790-38cf4681-6827-4cb6-86b2-19c7f1943342.png).
 
-- For example, for the x96max+ model, confirm the location of the [short-circuit point](https://user-images.githubusercontent.com/68696949/110590933-67785300-81b3-11eb-9860-986ef35dca7d.jpg) on the box's motherboard, download the [Android TV firmware package](https://github.com/ophub/kernel/releases/tag/tools) for the box. The Android TV system firmware and corresponding short-circuit point diagrams for other common devices can also be [downloaded and viewed here](https://github.com/ophub/kernel/releases/tag/tools).
+- For example, for the x96max+ model, confirm the location of the [short-circuit point](https://user-images.githubusercontent.com/68696949/110590933-67785300-81b3-11eb-9860-986ef35dca7d.jpg) on the box's motherboard, and download the [Android TV firmware package](https://github.com/ophub/kernel/releases/tag/tools) for the box. The Android TV system firmware and corresponding short-circuit point diagrams for other common devices can also be [downloaded and viewed here](https://github.com/ophub/kernel/releases/tag/tools).
 
 ```shell
 Operation method:
@@ -513,10 +624,10 @@ Operation method:
 4. When you see [ progress bar at 100% ], the flashing is complete, and the box has been restored to the Android TV system.
    Click the [ Stop ] button, unplug the [ USB A-A data cable ] between the [ box ] and [ computer ].
 5. If any step above fails, try again until successful.
-   If the progress bar does not move, you can try plugging in the power. Under normal circumstances, the power provided by the USB A-A alone is sufficient for flashing.
+   If the progress bar does not move, you can try plugging in the power. Under normal circumstances, the power supplied by the USB A-A cable alone is sufficient for flashing.
 ```
 
-Once the factory reset is complete, the box has been restored to the Android TV system, the operation of installing the OpenWrt system is the same as the first time you installed the system. Just do it again.
+Once the factory reset is complete and the box has been restored to the Android TV system, the procedure for installing OpenWrt is the same as your initial installation—simply repeat the process.
 
 #### 10.9 Unable to Boot After Installing Mainline u-boot
 
@@ -552,7 +663,7 @@ Based on the situation of your own device, there are two methods to use: initial
 
 - Insert the USB/TF/SD with the flashed firmware into the box.
 - Enable developer mode: Settings → About Device → Version number (e.g., X96max plus...), quickly click the left mouse button 5 times on the version number, until the system shows a prompt saying `Developer mode is enabled`.
-- Enable USB debugging mode: System → Advanced options → Developer options (set `Enable USB debugging` to enabled). Enable `ADB` debugging.
+- Enable USB debugging mode: System → Advanced options → Developer options (set `Enable USB debugging` to enabled), and enable `ADB` debugging.
 - Install the ADB tool: Download [adb](https://github.com/ophub/kernel/releases/tag/tools) and unzip it, copy the three files `adb.exe`, `AdbWinApi.dll`, `AdbWinUsbApi.dll` to both the `system32` and `syswow64` folders in the `c://windows/` directory, then open the `cmd` command panel, use the `adb --version` command, if it shows something, it means you can use it now.
 - Enter `cmd` command mode. Type the `adb connect 192.168.1.137` command (modify the IP according to your box, you can check it in the router device that the box is connected to), if the connection is successful, it will display `connected to 192.168.1.137:5555`.
 - Type the `adb shell reboot update` command, the box will restart and boot from the USB/TF/SD you inserted, access the firmware IP address from the browser, or SSH access to enter the firmware.
@@ -604,7 +715,7 @@ Network -> File Transfer -> curl、wget-ssl
         -> Version Control Systems -> git
         -> WirelessAPD   -> hostapd-common
                          -> wpa-cli
-                         -> wpad-basic
+                         -> wpad-mesh-openssl
         -> iw
 
 

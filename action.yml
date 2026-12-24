@@ -34,6 +34,14 @@ inputs:
     description: "Set the rootfs size(Unit: MiB)."
     required: false
     default: ""
+  openwrt_ip:
+    description: "Set the rootfs IP address."
+    required: false
+    default: "192.168.1.1"
+  openwrt_files:
+    description: "Add custom OpenWrt files."
+    required: false
+    default: ""
   builder_name:
     description: "Set OpenWrt builder signature."
     required: false
@@ -45,58 +53,81 @@ runs:
     - shell: bash
       run: |
         cd ${{ github.action_path }}
-        echo -e "ophub package actions path: [ ${PWD} ]"
+        echo -e "Action workspace path: [ ${PWD} ]"
 
         openwrt_filename="${{ inputs.openwrt_path }}"
         openwrt_savefile="${openwrt_filename##*/}"
         openwrt_savepath="openwrt-armsr"
         openwrt_outpath="openwrt/out"
-        echo -e "Get openwrt file input parameters: [ ${openwrt_filename} ]"
-        [[ -z "${openwrt_filename}" ]] && echo -e "The [ openwrt_path ] variable must be specified." && exit 1
+        echo -e "OpenWrt rootfs input path: [ ${openwrt_filename} ]"
+        [[ -z "${openwrt_filename}" ]] && echo -e "The [ openwrt_path ] parameter is required but not specified." && exit 1
         [[ -d "${openwrt_savepath}" ]] || mkdir -p ${openwrt_savepath}
         [[ -d "${openwrt_outpath}" ]] || mkdir -p ${openwrt_outpath}
 
-        if [[ "${openwrt_filename}" == http* ]]; then
-            echo -e "Download file: [ ${openwrt_filename} ]"
+        if [[ "${openwrt_filename}" =~ ^http ]]; then
+            echo -e "Downloading OpenWrt rootfs file: [ ${openwrt_filename} ]"
             curl -fsSL "${openwrt_filename}" -o "${openwrt_savepath}/${openwrt_savefile}"
         else
             if [[ -z "$(ls ${openwrt_savepath}/${openwrt_savefile} 2>/dev/null)" ]]; then
-                echo -e "Copy OpenWrt rootfs file: [ ${openwrt_filename} ]"
-                cp -vf ${GITHUB_WORKSPACE}/${openwrt_filename} ${openwrt_savepath} 2>/dev/null
+                echo -e "Copying OpenWrt rootfs file: [ ${openwrt_filename} ]"
+                if [[ "${openwrt_filename}" =~ ^/ ]]; then
+                    cp -vf ${openwrt_filename} -t ${openwrt_savepath}/ || true
+                else
+                    cp -vf ${{ github.workspace }}/${openwrt_filename} -t ${openwrt_savepath}/ || true
+                fi
             else
                 echo -e "The [ ${openwrt_savepath}/${openwrt_savefile} ] file already exists, skipping."
             fi
         fi
         sync
-        echo -e "About the [ ${openwrt_savepath} ] directory: \n$(ls -l ${openwrt_savepath} 2>/dev/null)"
+        echo -e "Contents of the [ ${openwrt_savepath} ] directory: \n$(ls -lh ${openwrt_savepath} 2>/dev/null)"
+
+        # Apply custom OpenWrt files
+        if [[ -n "${{ inputs.openwrt_files }}" && "${{ inputs.openwrt_files }}" != "false" ]]; then
+            echo -e "Applying custom OpenWrt files..."
+            copy_from_path="${{ inputs.openwrt_files }}"
+            copy_from_path="${copy_from_path%/}"
+            [[ "${copy_from_path}" != /* ]] && copy_from_path="${{ github.workspace }}/${copy_from_path}"
+            copy_to_path="make-openwrt/openwrt-files/common-files"
+            cp -avf --no-preserve=ownership "${copy_from_path}/." -t "${copy_to_path}/" || true
+        else
+            echo -e "Using the default OpenWrt files."
+        fi
+
+        # Set builder custom signature
+        [[ -n "${{ inputs.builder_name }}" ]] && {
+            builder_name="${{ inputs.builder_name }}"
+            builder_name="${builder_name// /-}"
+        }
 
         cd ${{ github.action_path }}
-        echo -e "Start to make openwrt..."
-        make_command=""
-        [[ -n "${{ inputs.openwrt_board }}" ]] && make_command="${make_command} -b ${{ inputs.openwrt_board }}"
-        [[ -n "${{ inputs.kernel_repo }}" ]] && make_command="${make_command} -r ${{ inputs.kernel_repo }}"
-        [[ -n "${{ inputs.kernel_usage }}" ]] && make_command="${make_command} -u ${{ inputs.kernel_usage }}"
-        [[ -n "${{ inputs.openwrt_kernel }}" ]] && make_command="${make_command} -k ${{ inputs.openwrt_kernel }}"
-        [[ -n "${{ inputs.auto_kernel }}" ]] && make_command="${make_command} -a ${{ inputs.auto_kernel }}"
-        [[ -n "${{ inputs.openwrt_size }}" ]] && make_command="${make_command} -s ${{ inputs.openwrt_size }}"
-        [[ -n "${{ inputs.builder_name }}" ]] && make_command="${make_command} -n ${{ inputs.builder_name }}"
-        sudo ./remake ${make_command}
+        echo -e "Starting OpenWrt build process..."
+        make_args=()
+        [[ -n "${{ inputs.openwrt_board }}"  ]] && make_args+=(-b "${{ inputs.openwrt_board }}")
+        [[ -n "${{ inputs.kernel_repo }}"    ]] && make_args+=(-r "${{ inputs.kernel_repo }}")
+        [[ -n "${{ inputs.kernel_usage }}"   ]] && make_args+=(-u "${{ inputs.kernel_usage }}")
+        [[ -n "${{ inputs.openwrt_kernel }}" ]] && make_args+=(-k "${{ inputs.openwrt_kernel }}")
+        [[ -n "${{ inputs.auto_kernel }}"    ]] && make_args+=(-a "${{ inputs.auto_kernel }}")
+        [[ -n "${{ inputs.openwrt_ip }}"     ]] && make_args+=(-p "${{ inputs.openwrt_ip }}")
+        [[ -n "${{ inputs.openwrt_size }}"   ]] && make_args+=(-s "${{ inputs.openwrt_size }}")
+        [[ -n "${builder_name}"              ]] && make_args+=(-n "${builder_name}")
+        sudo ./remake "${make_args[@]}"
 
-        cd ${{ github.action_path }}/${openwrt_outpath}
-        # Generate a sha256sum verification file for each OpenWrt image file
-        for file in *; do [[ -f "${file}" ]] && sha256sum "${file}" >"${file}.sha" 2>/dev/null; done
-        rm -f *.sha.sha 2>/dev/null
+        cd ${{ github.action_path }}
+        # Copy OpenWrt rootfs.tar.gz file to the output directory
+        echo -e "Contents of the [ ${openwrt_savepath} ] directory: \n$(ls -lh ${openwrt_savepath} 2>/dev/null)"
+        sudo cp -vf ${openwrt_savepath}/${openwrt_savefile} -t ${openwrt_outpath}/ || true
         sync && sleep 3
 
         cd ${{ github.action_path }}
-        echo -e "Output environment variables."
+        echo -e "Setting output environment variables."
         echo "PACKAGED_OUTPUTPATH=${PWD}/${openwrt_outpath}" >> ${GITHUB_ENV}
         echo "PACKAGED_OUTPUTDATE=$(date +"%m.%d.%H%M")" >> ${GITHUB_ENV}
         echo "PACKAGED_STATUS=success" >> ${GITHUB_ENV}
         echo -e "PACKAGED_OUTPUTPATH: ${PWD}/${openwrt_outpath}"
         echo -e "PACKAGED_OUTPUTDATE: $(date +"%m.%d.%H%M")"
         echo -e "PACKAGED_STATUS: success"
-        echo -e "PACKAGED_OUTPUTPATH files list: \n$(ls -l ${PWD}/${openwrt_outpath}/ 2>/dev/null)"
+        echo -e "PACKAGED_OUTPUTPATH files: \n$(ls -lh ${PWD}/${openwrt_outpath}/ 2>/dev/null)"
 
 branding:
   icon: "terminal"
