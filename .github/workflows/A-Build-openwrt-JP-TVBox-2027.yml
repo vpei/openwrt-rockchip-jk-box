@@ -12,14 +12,13 @@ on:
       source_branch:
         description: "Select the source branch"
         required: false
-        default: "openwrt-tvbox"
+        default: "openwrt_main"
         type: choice
         options:
-          - openwrt-n1
-          - openwrt-tvbox
-          - openwrt-main
-          - lede-master
-          - immortalwrt-master
+          - all
+          - openwrt_main
+          - lede_master
+          - immortalwrt_master
       openwrt_board:
         description: "Select device board"
         required: false
@@ -463,16 +462,13 @@ jobs:
           # Determine the OpenWrt source code repository
           if [[ "${{ matrix.branch }}" =~ ^openwrt ]]; then
               REPO_URL="https://github.com/openwrt/openwrt"
-          elif [[ "${{ matrix.branch }}" =~ ^tvbox ]]; then
-              REPO_URL="https://github.com/openwrt/openwrt"
           elif [[ "${{ matrix.branch }}" =~ ^lede ]]; then
               REPO_URL="https://github.com/coolsnowwolf/lede"
           elif [[ "${{ matrix.branch }}" =~ ^immortalwrt ]]; then
               REPO_URL="https://github.com/immortalwrt/immortalwrt"
           else
-              # echo "Error: Unknown source code repository."
-              # exit 1
-              REPO_URL="https://github.com/openwrt/openwrt"
+              echo "Error: Unknown source code repository."
+              exit 1
           fi
           source_branch_input="${{ matrix.branch }}"
           REPO_NAME="${source_branch_input%_*}"
