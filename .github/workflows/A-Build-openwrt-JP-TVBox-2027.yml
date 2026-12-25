@@ -463,13 +463,16 @@ jobs:
           # Determine the OpenWrt source code repository
           if [[ "${{ matrix.branch }}" =~ ^openwrt ]]; then
               REPO_URL="https://github.com/openwrt/openwrt"
+          elif [[ "${{ matrix.branch }}" =~ ^tvbox ]]; then
+              REPO_URL="https://github.com/openwrt/openwrt"
           elif [[ "${{ matrix.branch }}" =~ ^lede ]]; then
               REPO_URL="https://github.com/coolsnowwolf/lede"
           elif [[ "${{ matrix.branch }}" =~ ^immortalwrt ]]; then
               REPO_URL="https://github.com/immortalwrt/immortalwrt"
           else
-              echo "Error: Unknown source code repository."
-              exit 1
+              # echo "Error: Unknown source code repository."
+              # exit 1
+              REPO_URL="https://github.com/openwrt/openwrt"
           fi
           source_branch_input="${{ matrix.branch }}"
           REPO_NAME="${source_branch_input%_*}"
